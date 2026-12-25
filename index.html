@@ -19,6 +19,7 @@ button{border:0;border-radius:20px;font:800 22px system-ui;color:#fff;background
 #b{left:14px}#a{right:14px;background:#e8452ccc}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#14324abb;color:#fff;text-align:center;padding:20px}
 #menu[hidden]{display:none}
+#menu{justify-content:safe center;overflow:auto;touch-action:pan-y}
 h1{margin:0;font-size:40px;color:#ffd23f}
 #menu p{margin:0;max-width:30ch}
 #go{padding:14px 44px;background:#e8452c}
@@ -28,11 +29,11 @@ h1{margin:0;font-size:40px;color:#ffd23f}
 <canvas id="c"></canvas>
 <div id="hud"><span id="t"></span><div id="bar"><div id="fuel"></div></div></div>
 <button id="b" class="p">Brake</button><button id="a" class="p">Gas</button>
-<div id="menu"><h1>Pahadi Safar</h1><p id="msg">Gas se aage badho. Hawa mein Gas aur Brake se jeep ka balance sambhalo. Ulta mat girna!</p><button id="car" style="padding:12px 20px;font-size:18px"></button><button id="snd" style="padding:10px 20px;font-size:16px">Sound: On</button><button id="go">Start</button></div>
+<div id="menu"><h1>Pahadi Safar</h1><p id="msg">Gas se aage badho. Hawa mein Gas aur Brake se jeep ka balance sambhalo. Ulta mat girna!</p><button id="car" style="padding:12px 20px;font-size:18px"></button><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:360px"><button id="clr" style="padding:10px;font-size:15px"></button><button id="map" style="padding:10px;font-size:15px"></button><button id="eng" style="padding:10px;font-size:15px"></button><button id="tnk" style="padding:10px;font-size:15px"></button></div><button id="snd" style="padding:10px 20px;font-size:16px">Sound: On</button><button id="go">Start</button></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d');
 let W,H,Z;
-function size(){const d=Math.min(devicePixelRatio||1,1.25);W=innerWidth;H=innerHeight;Z=Math.min(1,W/560+.15);cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
+function size(){const d=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;Z=Math.min(1,W/560+.15);cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',size);size();
 let R=17;const L=70,K={};
 const V=[{n:'Jeep',c:0,a:700,m:520,r:17,col:'#e8452c'},{n:'Race Car',c:100,a:850,m:640,r:15,col:'#9b51e0'},{n:'Monster Truck',c:300,a:780,m:500,r:23,col:'#1f9d55'}];
@@ -40,7 +41,12 @@ const T=[['#8fd3ff','#b5d99c','#8a5a33','#3fa34d'],['#ffb27a','#d9a066','#7a4a2b
 const get=k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let bank=get('hillbank'),sel=get('hillcar'),mute=get('hillmute'),lvl=1,msg='',ac,vol;
 if(!V[sel]||V[sel].c>bank)sel=0;
-function menu(){const nx=V.find(v=>v.c>bank);$('car').textContent='Gaadi: '+V[sel].n+' (badlo)';$('msg').dataset.n=nx?nx.n+' ke liye '+(nx.c-bank)+' coins aur':'';$('car').title=$('msg').dataset.n;$('snd').textContent='Sound: '+(mute?'Off':'On')}
+const CL=[['Asli',''],['Neela','#2d9cdb'],['Gulabi','#ff2e93'],['Kaala','#333'],['Peela','#ffb400']],MP=['Gaon','Registan','Raat','Barf'];
+let clr=get('hillclr'),map=get('hillmap'),ue=get('hillue'),uf=get('hilluf'),spent=get('hillspent');
+const cost=l=>50*(l+1),free=()=>bank-spent;
+function up(key,l){if(l>=5)return l;if(free()<cost(l)){$('msg').textContent=cost(l)-free()+' coins aur chahiye.';return l}spent+=cost(l);put('hillspent',spent);put(key,l+1);return l+1}
+function menu(){$('clr').textContent='Rang: '+CL[clr][0];$('map').textContent='Jagah: '+MP[map];
+$('eng').textContent='Engine '+ue+'/5'+(ue<5?' ('+cost(ue)+')':'');$('tnk').textContent='Petrol tank '+uf+'/5'+(uf<5?' ('+cost(uf)+')':'');const nx=V.find(v=>v.c>bank);$('car').textContent='Gaadi: '+V[sel].n+' (badlo)';$('msg').dataset.n=nx?nx.n+' ke liye '+(nx.c-bank)+' coins aur':'';$('car').title=$('msg').dataset.n;$('snd').textContent='Sound: '+(mute?'Off':'On')}
 let eng,rev=0;
 function audio(){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return;if(!ac){ac=new A();
 const lp=ac.createBiquadFilter(),trem=ac.createGain(),lfo=ac.createOscillator(),depth=ac.createGain();vol=ac.createGain();vol.gain.value=0;lp.type='lowpass';trem.gain.value=.65;depth.gain.value=.35;
@@ -64,11 +70,12 @@ function mid(){return{x:(w[0].x+w[1].x)/2,y:(w[0].y+w[1].y)/2,a:Math.atan2(w[1].
 function end(why){run=false;bank+=coins;put('hillbank',bank);beep(110,.5);best=Math.max(best,dist);try{localStorage.setItem('hillbest',best)}catch(e){}
 $('msg').textContent=why+' Doori: '+dist+' m. Best: '+best+' m. Kul coins: '+bank+'.';menu();$('go').textContent='Dobara khelo';$('menu').hidden=false}
 function step(h){
+for(const p of w){p.qx=p.x;p.qy=p.y}
 const c=mid(),ux=Math.sin(c.a),uy=-Math.cos(c.a),air=!w[0].g&&!w[1].g,gas=K.a&&fuel>0;
 const tilt=air?((gas?1:0)-(K.b?1:0))*260:0;
 w.forEach((p,i)=>{let vx=(p.x-p.ox)/h,vy=(p.y-p.oy)/h;
 if(p.g){const s=(ground(p.x+1)-ground(p.x-1))/2,n=Math.hypot(1,s),tx=1/n,ty=s/n;let v=vx*tx+vy*ty;
-if(gas&&v<V[sel].m)v+=V[sel].a*h;if(K.b)v=v>0?Math.max(0,v-900*h):Math.max(-180,v-300*h);
+if(gas&&v<V[sel].m*(1+.05*ue))v+=V[sel].a*(1+.08*ue)*h;if(K.b)v=v>0?Math.max(0,v-900*h):Math.max(-180,v-300*h);
 v*=1-.25*h;vx=tx*v;vy=ty*v}
 vy+=900*h;const t=(i?1:-1)*tilt;vx+=ux*t*h;vy+=uy*t*h;
 p.ox=p.x;p.oy=p.y;p.x+=vx*h;p.y+=vy*h});
@@ -79,7 +86,7 @@ p.g=gap<R+1;if(gap<R){const nx=s/n,ny=-1/n,push=R-gap;p.x+=nx*push;p.y+=ny*push;
 const vn=(p.x-p.ox)*nx+(p.y-p.oy)*ny;p.ox+=nx*vn;p.oy+=ny*vn}}
 const m=mid(),hx=m.x+Math.sin(m.a)*44,hy=m.y-Math.cos(m.a)*44;
 if(air)af+=h;else{if(af>.6){coins+=5;pop=1.2;msg='Wah! Jump bonus +5';beep(880,.25)}af=0}pop-=h;
-fuel=Math.max(0,fuel-h*(gas?4.5:2));dist=Math.max(dist,(m.x-95)/20|0);
+fuel=Math.max(0,fuel-h*(gas?4.5:2)/(1+.15*uf));dist=Math.max(dist,(m.x-95)/20|0);
 for(let k=Math.floor(m.x/120)-1,e=k+3;k<e;k++){const cx=k*120;if(k>2&&!taken.has(k)&&Math.abs(cx-m.x)<50&&Math.abs(ground(cx)-40-m.y)<70){taken.add(k);if(k%12){coins++;beep(1200,.07)}else{fuel=100;beep(500,.3)}}}
 const nl=1+(dist/500|0);if(nl>lvl){lvl=nl;pop=1.6;msg='Level '+lvl;beep(660,.3)}
 if(hy>ground(hx)-6)end('Jeep palat gayi!');
@@ -88,7 +95,7 @@ function circle(a,b,r,col){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill
 function box(a,b,cw,ch,col){x.fillStyle=col;x.fillRect(a,b,cw,ch)}
 function draw(){
 const m=mid(),ox=m.x-W*.3/Z,oy=m.y-H*.55/Z;
-const th=T[(lvl-1)%T.length];box(0,0,W,H,th[0]);circle(W*.8,110,34,'#ffd23f');
+const th=T[(map+lvl-1)%T.length];box(0,0,W,H,th[0]);circle(W*.8,110,34,'#ffd23f');
 x.fillStyle=th[1];x.beginPath();x.moveTo(0,H);for(let s=0;s<=W+40;s+=40)x.lineTo(s,H*.5+Math.sin((s+ox*.3)/130)*50);x.lineTo(W+40,H);x.fill();
 x.save();x.scale(Z,Z);x.translate(-ox,-oy);
 const a=Math.floor(ox/16)*16,b=ox+W/Z+32,low=oy+H/Z+20;
@@ -97,7 +104,7 @@ x.strokeStyle=th[3];x.lineWidth=14;x.lineJoin='round';x.beginPath();for(let p=a;
 for(let k=Math.floor(a/120);k*120<b;k++){if(k<3||taken.has(k))continue;const cx=k*120,cy=ground(cx)-40;
 if(k%12){circle(cx,cy,11,'#e0a100');circle(cx,cy,7,'#ffd23f')}else{box(cx-12,cy-15,24,30,'#e8452c');box(cx-6,cy-21,12,7,'#14324a');box(cx-7,cy-4,14,4,'#fff')}}
 x.save();x.translate(m.x,m.y);x.rotate(m.a);
-box(-48,-24,96,22,V[sel].col);if(sel===1){box(-54,-40,14,6,'#14324a');box(-50,-36,5,14,'#14324a');box(20,-32,26,9,V[sel].col)}else{box(-30,-40,6,18,'#14324a');box(14,-40,6,18,'#14324a')}if(sel===2)box(-52,-8,104,8,'#14324a');box(34,-20,14,7,'#ffd23f');
+box(-48,-24,96,22,CL[clr][1]||V[sel].col);if(sel===1){box(-54,-40,14,6,'#14324a');box(-50,-36,5,14,'#14324a');box(20,-32,26,9,CL[clr][1]||V[sel].col)}else{box(-30,-40,6,18,'#14324a');box(14,-40,6,18,'#14324a')}if(sel===2)box(-52,-8,104,8,'#14324a');box(34,-20,14,7,'#ffd23f');
 const fly=!w[0].g&&!w[1].g,f=Math.sin(last/80)*5;
 box(-18,-34,22,14,'#2d9cdb');x.fillStyle='#ffd23f';x.beginPath();x.moveTo(-12,-34);x.lineTo(-40,-40+f);x.lineTo(-36,-28+f);x.fill();
 circle(-5,-46,15,'#f1c27d');circle(-6,-52,13,'#e8452c');box(-20,-55,30,6,'#e8452c');box(2,-55,18,4,'#14324a');
@@ -111,7 +118,7 @@ if(pop>0){x.font='900 30px system-ui';x.textAlign='center';x.fillStyle='#e8452c'
 let last=0,acc=0,hud=0;
 function loop(t){requestAnimationFrame(loop);acc+=Math.min(.05,(t-last)/1000||0);last=t;
 while(acc>=1/120){if(run)step(1/120);acc-=1/120}
-draw();engine();
+const real=w,al=run?acc*120:1;w=real.map(p=>{const a=p.qx??p.x,b=p.qy??p.y;return{x:a+(p.x-a)*al,y:b+(p.y-b)*al,g:p.g}});draw();w=real;engine();
 if(t-hud>150){hud=t;$('t').textContent='Level '+lvl+' | '+dist+' m | coins '+coins;$('fuel').style.width=fuel+'%'}}
 requestAnimationFrame(loop);
 for(const k of 'ab'){const e=$(k),set=s=>ev=>{ev.preventDefault();K[k]=s};
@@ -120,6 +127,10 @@ const keys={ArrowRight:'a',ArrowLeft:'b'};
 addEventListener('keydown',e=>{if(keys[e.key])K[keys[e.key]]=1});
 addEventListener('keyup',e=>{if(keys[e.key])K[keys[e.key]]=0});
 $('car').onclick=()=>{const i=(sel+1)%V.length;if(V[i].c<=bank){sel=i}else{$('msg').textContent=V[i].n+' ke liye '+(V[i].c-bank)+' coins aur chahiye.';sel=0}put('hillcar',sel);reset();menu()};
+$('clr').onclick=()=>{clr=(clr+1)%CL.length;put('hillclr',clr);menu()};
+$('map').onclick=()=>{map=(map+1)%MP.length;put('hillmap',map);menu()};
+$('eng').onclick=()=>{ue=up('hillue',ue);menu()};
+$('tnk').onclick=()=>{uf=up('hilluf',uf);menu()};
 $('snd').onclick=()=>{mute=mute?0:1;put('hillmute',mute);menu()};
 document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 menu();
