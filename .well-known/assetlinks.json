@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.sunnykumar1sh2pixel.pahadisafar",
+        "sha256_cert_fingerprints": ["2C:CC:AB:22:0A:09:48:3D:6C:9A:D6:24:2C:0C:3E:F1:08:00:58:5B:E5:BC:AE:AE:FA:EE:F2:D7:C1:88:74:2C"]
+      }
+    }]
