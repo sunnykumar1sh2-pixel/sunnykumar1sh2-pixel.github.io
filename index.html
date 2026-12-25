@@ -28,27 +28,35 @@ h1{margin:0;font-size:40px;color:#ffd23f}
 <canvas id="c"></canvas>
 <div id="hud"><span id="t"></span><div id="bar"><div id="fuel"></div></div></div>
 <button id="b" class="p">Brake</button><button id="a" class="p">Gas</button>
-<div id="menu"><h1>Pahadi Safar</h1><p id="msg">Gas se aage badho. Hawa mein Gas aur Brake se jeep ka balance sambhalo. Ulta mat girna!</p><button id="go">Start</button></div>
+<div id="menu"><h1>Pahadi Safar</h1><p id="msg">Gas se aage badho. Hawa mein Gas aur Brake se jeep ka balance sambhalo. Ulta mat girna!</p><button id="car" style="padding:12px 20px;font-size:18px"></button><button id="snd" style="padding:10px 20px;font-size:16px">Sound: On</button><button id="go">Start</button></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d');
 let W,H,Z;
 function size(){const d=Math.min(devicePixelRatio||1,1.25);W=innerWidth;H=innerHeight;Z=Math.min(1,W/560+.15);cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',size);size();
-const R=17,L=70,K={};
+let R=17;const L=70,K={};
+const V=[{n:'Jeep',c:0,a:700,m:520,r:17,col:'#e8452c'},{n:'Race Car',c:100,a:850,m:640,r:15,col:'#9b51e0'},{n:'Monster Truck',c:300,a:780,m:500,r:23,col:'#1f9d55'}];
+const T=[['#8fd3ff','#b5d99c','#8a5a33','#3fa34d'],['#ffb27a','#d9a066','#7a4a2b','#c9a227'],['#1b2a55','#2f4a6e','#3b2f4a','#4f7d8c'],['#cfe8ff','#eef6ff','#7d8ca3','#ffffff']];
+const get=k=>{try{return+localStorage.getItem(k)||0}catch(e){return 0}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let bank=get('hillbank'),sel=get('hillcar'),mute=get('hillmute'),lvl=1,msg='',ac,osc,vol;
+if(!V[sel]||V[sel].c>bank)sel=0;
+function menu(){const nx=V.find(v=>v.c>bank);$('car').textContent='Gaadi: '+V[sel].n+' (badlo)';$('msg').dataset.n=nx?nx.n+' ke liye '+(nx.c-bank)+' coins aur':'';$('car').title=$('msg').dataset.n;$('snd').textContent='Sound: '+(mute?'Off':'On')}
+function audio(){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return;if(!ac){ac=new A();osc=ac.createOscillator();vol=ac.createGain();osc.type='sawtooth';vol.gain.value=0;osc.connect(vol);vol.connect(ac.destination);osc.start()}ac.resume()}
+function beep(f,t=.12){if(!ac||mute)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+t)}
 function ground(px){const m=Math.min(1,Math.max(0,px-250)/800)*(1+Math.min(px/30000,.3));return m*(Math.sin(px/220)*60+Math.sin(px/97+1)*30+Math.sin(px/41)*7)}
 let af=0,pop=0,w,run=false,fuel,coins,dist,taken,best=0;
 try{best=+localStorage.getItem('hillbest')||0}catch(e){}
-function reset(){w=[60,60+L].map(px=>({x:px,y:-R,ox:px,oy:-R,g:false}));fuel=100;coins=0;dist=0;taken=new Set()}
+function reset(){w=[60,60+L].map(px=>({x:px,y:-R,ox:px,oy:-R,g:false}));fuel=100;coins=0;dist=0;lvl=1;pop=0;R=V[sel].r;taken=new Set()}
 reset();
 function mid(){return{x:(w[0].x+w[1].x)/2,y:(w[0].y+w[1].y)/2,a:Math.atan2(w[1].y-w[0].y,w[1].x-w[0].x)}}
-function end(why){run=false;best=Math.max(best,dist);try{localStorage.setItem('hillbest',best)}catch(e){}
-$('msg').textContent=why+' Doori: '+dist+' m. Best: '+best+' m.';$('go').textContent='Dobara khelo';$('menu').hidden=false}
+function end(why){run=false;bank+=coins;put('hillbank',bank);beep(110,.5);best=Math.max(best,dist);try{localStorage.setItem('hillbest',best)}catch(e){}
+$('msg').textContent=why+' Doori: '+dist+' m. Best: '+best+' m. Kul coins: '+bank+'.';menu();$('go').textContent='Dobara khelo';$('menu').hidden=false}
 function step(h){
 const c=mid(),ux=Math.sin(c.a),uy=-Math.cos(c.a),air=!w[0].g&&!w[1].g,gas=K.a&&fuel>0;
 const tilt=air?((gas?1:0)-(K.b?1:0))*260:0;
 w.forEach((p,i)=>{let vx=(p.x-p.ox)/h,vy=(p.y-p.oy)/h;
 if(p.g){const s=(ground(p.x+1)-ground(p.x-1))/2,n=Math.hypot(1,s),tx=1/n,ty=s/n;let v=vx*tx+vy*ty;
-if(gas&&v<520)v+=700*h;if(K.b)v=v>0?Math.max(0,v-900*h):Math.max(-180,v-300*h);
+if(gas&&v<V[sel].m)v+=V[sel].a*h;if(K.b)v=v>0?Math.max(0,v-900*h):Math.max(-180,v-300*h);
 v*=1-.25*h;vx=tx*v;vy=ty*v}
 vy+=900*h;const t=(i?1:-1)*tilt;vx+=ux*t*h;vy+=uy*t*h;
 p.ox=p.x;p.oy=p.y;p.x+=vx*h;p.y+=vy*h});
@@ -58,25 +66,26 @@ for(const p of w){const s=(ground(p.x+1)-ground(p.x-1))/2,n=Math.hypot(1,s),gap=
 p.g=gap<R+1;if(gap<R){const nx=s/n,ny=-1/n,push=R-gap;p.x+=nx*push;p.y+=ny*push;
 const vn=(p.x-p.ox)*nx+(p.y-p.oy)*ny;p.ox+=nx*vn;p.oy+=ny*vn}}
 const m=mid(),hx=m.x+Math.sin(m.a)*44,hy=m.y-Math.cos(m.a)*44;
-if(air)af+=h;else{if(af>.6){coins+=5;pop=1.2}af=0}pop-=h;
+if(air)af+=h;else{if(af>.6){coins+=5;pop=1.2;msg='Wah! Jump bonus +5';beep(880,.25)}af=0}pop-=h;
 fuel=Math.max(0,fuel-h*(gas?4.5:2));dist=Math.max(dist,(m.x-95)/20|0);
-for(let k=Math.floor(m.x/120)-1,e=k+3;k<e;k++){const cx=k*120;if(k>2&&!taken.has(k)&&Math.abs(cx-m.x)<50&&Math.abs(ground(cx)-40-m.y)<70){taken.add(k);k%12?coins++:fuel=100}}
+for(let k=Math.floor(m.x/120)-1,e=k+3;k<e;k++){const cx=k*120;if(k>2&&!taken.has(k)&&Math.abs(cx-m.x)<50&&Math.abs(ground(cx)-40-m.y)<70){taken.add(k);if(k%12){coins++;beep(1200,.07)}else{fuel=100;beep(500,.3)}}}
+const nl=1+(dist/500|0);if(nl>lvl){lvl=nl;pop=1.6;msg='Level '+lvl;beep(660,.3)}
 if(hy>ground(hx)-6)end('Jeep palat gayi!');
 else if(fuel<=0&&Math.abs(w[0].x-w[0].ox)<.15)end('Petrol khatam!')}
 function circle(a,b,r,col){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
 function box(a,b,cw,ch,col){x.fillStyle=col;x.fillRect(a,b,cw,ch)}
 function draw(){
 const m=mid(),ox=m.x-W*.3/Z,oy=m.y-H*.55/Z;
-box(0,0,W,H,'#8fd3ff');circle(W*.8,110,34,'#ffd23f');
-x.fillStyle='#b5d99c';x.beginPath();x.moveTo(0,H);for(let s=0;s<=W+40;s+=40)x.lineTo(s,H*.5+Math.sin((s+ox*.3)/130)*50);x.lineTo(W+40,H);x.fill();
+const th=T[(lvl-1)%T.length];box(0,0,W,H,th[0]);circle(W*.8,110,34,'#ffd23f');
+x.fillStyle=th[1];x.beginPath();x.moveTo(0,H);for(let s=0;s<=W+40;s+=40)x.lineTo(s,H*.5+Math.sin((s+ox*.3)/130)*50);x.lineTo(W+40,H);x.fill();
 x.save();x.scale(Z,Z);x.translate(-ox,-oy);
 const a=Math.floor(ox/16)*16,b=ox+W/Z+32,low=oy+H/Z+20;
-x.fillStyle='#8a5a33';x.beginPath();x.moveTo(a,low);for(let p=a;p<=b;p+=16)x.lineTo(p,ground(p));x.lineTo(b,low);x.fill();
-x.strokeStyle='#3fa34d';x.lineWidth=14;x.lineJoin='round';x.beginPath();for(let p=a;p<=b;p+=16)x.lineTo(p,ground(p)+5);x.stroke();
+x.fillStyle=th[2];x.beginPath();x.moveTo(a,low);for(let p=a;p<=b;p+=16)x.lineTo(p,ground(p));x.lineTo(b,low);x.fill();
+x.strokeStyle=th[3];x.lineWidth=14;x.lineJoin='round';x.beginPath();for(let p=a;p<=b;p+=16)x.lineTo(p,ground(p)+5);x.stroke();
 for(let k=Math.floor(a/120);k*120<b;k++){if(k<3||taken.has(k))continue;const cx=k*120,cy=ground(cx)-40;
 if(k%12){circle(cx,cy,11,'#e0a100');circle(cx,cy,7,'#ffd23f')}else{box(cx-12,cy-15,24,30,'#e8452c');box(cx-6,cy-21,12,7,'#14324a');box(cx-7,cy-4,14,4,'#fff')}}
 x.save();x.translate(m.x,m.y);x.rotate(m.a);
-box(-48,-24,96,22,'#e8452c');box(-30,-40,6,18,'#14324a');box(14,-40,6,18,'#14324a');box(34,-20,14,7,'#ffd23f');
+box(-48,-24,96,22,V[sel].col);if(sel===1){box(-54,-40,14,6,'#14324a');box(-50,-36,5,14,'#14324a');box(20,-32,26,9,V[sel].col)}else{box(-30,-40,6,18,'#14324a');box(14,-40,6,18,'#14324a')}if(sel===2)box(-52,-8,104,8,'#14324a');box(34,-20,14,7,'#ffd23f');
 const fly=!w[0].g&&!w[1].g,f=Math.sin(last/80)*5;
 box(-18,-34,22,14,'#2d9cdb');x.fillStyle='#ffd23f';x.beginPath();x.moveTo(-12,-34);x.lineTo(-40,-40+f);x.lineTo(-36,-28+f);x.fill();
 circle(-5,-46,15,'#f1c27d');circle(-6,-52,13,'#e8452c');box(-20,-55,30,6,'#e8452c');box(2,-55,18,4,'#14324a');
@@ -86,19 +95,23 @@ circle(44,-14,4,'#fff');box(-50,-28,8,10,'#14324a');x.restore();
 if(run&&K.a&&w[0].g)for(let i=1;i<5;i++)circle(w[0].x-i*14,w[0].y+R-i*4-Math.random()*6,7-i,'#d9b38c');
 for(const p of w){circle(p.x,p.y,R,'#222');circle(p.x,p.y,9,'#ffd23f');circle(p.x,p.y,4,'#555');const g=p.x/R;x.strokeStyle='#666';x.lineWidth=3;x.beginPath();x.moveTo(p.x-Math.cos(g)*12,p.y-Math.sin(g)*12);x.lineTo(p.x+Math.cos(g)*12,p.y+Math.sin(g)*12);x.stroke()}
 x.restore();
-if(pop>0){x.font='900 30px system-ui';x.textAlign='center';x.fillStyle='#e8452c';x.fillText('Wah! Jump bonus +5',W/2,H*.25)}}
+if(pop>0){x.font='900 30px system-ui';x.textAlign='center';x.fillStyle='#e8452c';x.fillText(msg,W/2,H*.25)}}
 let last=0,acc=0,hud=0;
 function loop(t){requestAnimationFrame(loop);acc+=Math.min(.05,(t-last)/1000||0);last=t;
 while(acc>=1/120){if(run)step(1/120);acc-=1/120}
-draw();
-if(t-hud>150){hud=t;$('t').textContent=dist+' m, coins '+coins;$('fuel').style.width=fuel+'%'}}
+draw();if(vol){vol.gain.value=run&&!mute?.03:0;osc.frequency.value=55+Math.min(700,Math.hypot(w[1].x-w[1].ox,w[1].y-w[1].oy)*120)*.25}
+if(t-hud>150){hud=t;$('t').textContent='Level '+lvl+' | '+dist+' m | coins '+coins;$('fuel').style.width=fuel+'%'}}
 requestAnimationFrame(loop);
 for(const k of 'ab'){const e=$(k),set=s=>ev=>{ev.preventDefault();K[k]=s};
 e.onpointerdown=set(1);e.onpointerup=e.onpointercancel=e.onpointerleave=set(0);e.oncontextmenu=ev=>ev.preventDefault()}
 const keys={ArrowRight:'a',ArrowLeft:'b'};
 addEventListener('keydown',e=>{if(keys[e.key])K[keys[e.key]]=1});
 addEventListener('keyup',e=>{if(keys[e.key])K[keys[e.key]]=0});
-$('go').onclick=()=>{reset();run=true;$('menu').hidden=true};
+$('car').onclick=()=>{const i=(sel+1)%V.length;if(V[i].c<=bank){sel=i}else{$('msg').textContent=V[i].n+' ke liye '+(V[i].c-bank)+' coins aur chahiye.';sel=0}put('hillcar',sel);reset();menu()};
+$('snd').onclick=()=>{mute=mute?0:1;put('hillmute',mute);menu()};
+document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+menu();
+$('go').onclick=()=>{audio();reset();run=true;$('menu').hidden=true};
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>
